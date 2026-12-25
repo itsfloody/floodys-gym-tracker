@@ -101,9 +101,6 @@ h1 span { color:var(--red); }
 .sets input.is-pb      { border-color:var(--amber); background:var(--amber-dim); color:var(--amber); }
 .sets input.is-next    { animation:pulse-next 1.4s ease infinite; background:var(--red-dim); }
 .set-entry { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; }
-.set-entry .bw-selected { visibility:hidden; }
-.set-bw-display { position:absolute; top:0; left:50%; transform:translateX(-50%); display:none; align-items:center; justify-content:center; width:76px; height:30px; box-sizing:border-box; border:2px solid #333; border-radius:6px; background:#252525; color:var(--green); font-weight:600; pointer-events:none; }
-.set-bw-display.visible { display:flex; }
 .set-bw-button { width:64px; padding:3px 4px; background:#252525; border:1px solid #444; border-radius:5px; color:var(--muted); font-size:10px; font-weight:700; cursor:pointer; }
 .set-bw-button:hover { border-color:var(--green); color:var(--green); }
 .set-bw-button[aria-pressed="true"] { border-color:var(--green); background:var(--green-dim); color:var(--green); }
@@ -649,8 +646,6 @@ const timerStartBtns = {};
 function setBodyweightState(input, selected) {
   input.dataset.bodyweight=String(selected);
   input.classList.toggle("bw-selected", selected);
-  const display=input.parentElement.querySelector(".set-bw-display");
-  if(display) display.classList.toggle("visible", selected);
   const button=input.parentElement.querySelector(".set-bw-button");
   if(button) {
     button.setAttribute("aria-pressed", String(selected));
@@ -667,7 +662,7 @@ function handleWeightChange(input, focusNext = true) {
     input.value = "";
     return handleWeightChange(input, focusNext);
   }
-  input.value = val === "BW" ? "" : val;
+  input.value = val;
   const key  = input.dataset.key;
   const prev = parseFloat(input.dataset.prev) || 0;
   const pbEl = input.parentElement.querySelector(".pb-badge");
@@ -693,6 +688,16 @@ function handleWeightChange(input, focusNext = true) {
 }
 
 function setupWeightEntryControls() {
+  document.addEventListener("focusin", e=>{
+    const input=e.target;
+    if(input.matches(".sets input") && input.dataset.bodyweight === "true") input.select();
+  });
+  document.addEventListener("input", e=>{
+    const input=e.target;
+    if(input.matches(".sets input") && input.dataset.bodyweight === "true" && !/^bw$/i.test(input.value.trim())) {
+      setBodyweightState(input, false);
+    }
+  });
   document.addEventListener("change", e=>{
     const input=e.target;
     if(input.matches(".sets input")) {
@@ -805,7 +810,7 @@ function renderExerciseCard(container, lib, slotPrefix, di, ei) {
     const cls=val?(isPB?'is-pb':'has-value'):'';
     const bwSelected=val==="BW";
     const prevLabel=/^bw$/i.test(prev)?"BW":`${prev}kg`;
-    setsHTML+=`<div class="set-entry"><input type="text" inputmode="text" data-key="${key}" data-ex="${slotPrefix}" data-prev="${prev}" data-bodyweight="${bwSelected}" value="${bwSelected?'':val}" placeholder="–" aria-label="Set ${i+1} weight" class="${cls}${bwSelected?' bw-selected':''}"><span class="set-bw-display${bwSelected?' visible':''}" aria-hidden="true">BW</span><button type="button" class="set-bw-button" data-set-number="${i+1}" aria-pressed="${bwSelected}" aria-label="${bwSelected?'Use numeric weight':'Enter bodyweight'} for set ${i+1}">BW</button><div class="set-label">S${i+1}${prev?`<br><span style="color:#555">${prevLabel}</span>`:''}</div><div class="pb-badge">${isPB?'🏆':''}</div></div>`;
+    setsHTML+=`<div class="set-entry"><input type="text" inputmode="text" data-key="${key}" data-ex="${slotPrefix}" data-prev="${prev}" data-bodyweight="${bwSelected}" value="${val}" placeholder="–" aria-label="Set ${i+1} weight" class="${cls}${bwSelected?' bw-selected':''}"><button type="button" class="set-bw-button" data-set-number="${i+1}" aria-pressed="${bwSelected}" aria-label="${bwSelected?'Use numeric weight':'Enter bodyweight'} for set ${i+1}">BW</button><div class="set-label">S${i+1}${prev?`<br><span style="color:#555">${prevLabel}</span>`:''}</div><div class="pb-badge">${isPB?'🏆':''}</div></div>`;
   }
 
   const savedRpe=parseInt(localStorage.getItem("rpe_"+slotPrefix)||3);
@@ -1239,7 +1244,7 @@ function wireUp() {
         const prev = input.dataset.prev;
         if(prev) {
           const prevIsBodyweight=/^bw$/i.test(prev);
-          input.value = prevIsBodyweight ? "" : prev;
+          input.value = prev;
           input.className = prevIsBodyweight ? "is-prefilled bw-selected" : "is-prefilled";
           setBodyweightState(input, prevIsBodyweight);
         } else {
