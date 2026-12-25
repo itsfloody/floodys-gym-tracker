@@ -110,9 +110,6 @@ h1 span { color:var(--red); }
 .set-label { font-size:9px; color:var(--muted); text-align:center; line-height:1.4; }
 .pb-badge  { font-size:9px; color:var(--amber); font-weight:700; height:13px; }
 
-#weight-enter-button { display:none; position:fixed; right:16px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:1001; min-height:44px; padding:0 18px; border:1px solid var(--red); border-radius:24px; background:var(--red); color:#fff; font-weight:700; box-shadow:0 4px 16px rgba(0,0,0,0.4); cursor:pointer; }
-#weight-enter-button.visible { display:inline-flex; align-items:center; justify-content:center; }
-
 /* Timer ring */
 .timer { margin-top:10px; display:flex; align-items:center; gap:8px; border:1px solid #333; padding:8px; border-radius:6px; transition:border-color 0.3s; flex-wrap:wrap; }
 .timer-ring-wrap { position:relative; width:40px; height:40px; flex-shrink:0; }
@@ -367,7 +364,6 @@ h1 span { color:var(--red); }
 
 <div class="tabs" id="tabs"></div>
 <div id="app"></div>
-<button id="weight-enter-button" type="button" aria-label="Enter weight and close keypad">Enter</button>
 
 <!-- Exercise Swap Modal -->
 <div class="modal-backdrop" id="swapModal">
@@ -649,7 +645,6 @@ function drawChart(canvas, series) {
 }
 
 const timerStartBtns = {};
-let finishingWeightInput = null;
 
 function setBodyweightState(input, selected) {
   input.dataset.bodyweight=String(selected);
@@ -698,41 +693,15 @@ function handleWeightChange(input, focusNext = true) {
 }
 
 function setupWeightEntryControls() {
-  const weightEnterButton=document.getElementById("weight-enter-button");
-  let focusedWeightInput=null;
-  const positionWeightEnterButton=()=>{
-    const viewport=window.visualViewport;
-    const keyboardOverlap=viewport ? Math.max(0, window.innerHeight-viewport.height-viewport.offsetTop) : 0;
-    weightEnterButton.style.bottom=`calc(${keyboardOverlap}px + 12px + env(safe-area-inset-bottom))`;
-  };
-
   document.addEventListener("change", e=>{
     const input=e.target;
     if(input.matches(".sets input")) {
-      handleWeightChange(input, finishingWeightInput !== input);
-      if(finishingWeightInput === input) finishingWeightInput = null;
-    }
-  });
-  document.addEventListener("focusin", e=>{
-    if(e.target.matches(".sets input")) {
-      focusedWeightInput=e.target;
-      weightEnterButton.classList.add("visible");
-      positionWeightEnterButton();
-    }
-  });
-  document.addEventListener("focusout", e=>{
-    if(e.target.matches(".sets input")) {
-      setTimeout(()=>{
-        if(!document.activeElement.matches(".sets input")) {
-          focusedWeightInput=null;
-          weightEnterButton.classList.remove("visible");
-        }
-      },0);
+      handleWeightChange(input);
     }
   });
   document.addEventListener("pointerdown", e=>{
     const target=e.target;
-    if(target.closest(".set-bw-button") || target.closest("#weight-enter-button")) e.preventDefault();
+    if(target.closest(".set-bw-button")) e.preventDefault();
   });
   document.addEventListener("click", e=>{
     const target=e.target;
@@ -749,23 +718,8 @@ function setupWeightEntryControls() {
         handleWeightChange(input);
         if(document.activeElement === input) input.blur();
       }
-      return;
-    }
-    if(target === weightEnterButton && focusedWeightInput) {
-      const input=focusedWeightInput;
-      finishingWeightInput=input;
-      input.blur();
-      if(finishingWeightInput === input) {
-        handleWeightChange(input, false);
-        finishingWeightInput=null;
-      }
     }
   });
-  if(window.visualViewport) {
-    window.visualViewport.addEventListener("resize", positionWeightEnterButton);
-    window.visualViewport.addEventListener("scroll", positionWeightEnterButton);
-  }
-  window.addEventListener("resize", positionWeightEnterButton);
 }
 
 // ─── Dynamic day subtitle ─────────────────────────────────────────────────
@@ -851,7 +805,7 @@ function renderExerciseCard(container, lib, slotPrefix, di, ei) {
     const cls=val?(isPB?'is-pb':'has-value'):'';
     const bwSelected=val==="BW";
     const prevLabel=/^bw$/i.test(prev)?"BW":`${prev}kg`;
-    setsHTML+=`<div class="set-entry"><input type="number" min="0" data-key="${key}" data-ex="${slotPrefix}" data-prev="${prev}" data-bodyweight="${bwSelected}" value="${bwSelected?'':val}" placeholder="–" aria-label="Set ${i+1} weight" class="${cls}${bwSelected?' bw-selected':''}"><span class="set-bw-display${bwSelected?' visible':''}" aria-hidden="true">BW</span><button type="button" class="set-bw-button" data-set-number="${i+1}" aria-pressed="${bwSelected}" aria-label="${bwSelected?'Use numeric weight':'Enter bodyweight'} for set ${i+1}">BW</button><div class="set-label">S${i+1}${prev?`<br><span style="color:#555">${prevLabel}</span>`:''}</div><div class="pb-badge">${isPB?'🏆':''}</div></div>`;
+    setsHTML+=`<div class="set-entry"><input type="text" inputmode="text" data-key="${key}" data-ex="${slotPrefix}" data-prev="${prev}" data-bodyweight="${bwSelected}" value="${bwSelected?'':val}" placeholder="–" aria-label="Set ${i+1} weight" class="${cls}${bwSelected?' bw-selected':''}"><span class="set-bw-display${bwSelected?' visible':''}" aria-hidden="true">BW</span><button type="button" class="set-bw-button" data-set-number="${i+1}" aria-pressed="${bwSelected}" aria-label="${bwSelected?'Use numeric weight':'Enter bodyweight'} for set ${i+1}">BW</button><div class="set-label">S${i+1}${prev?`<br><span style="color:#555">${prevLabel}</span>`:''}</div><div class="pb-badge">${isPB?'🏆':''}</div></div>`;
   }
 
   const savedRpe=parseInt(localStorage.getItem("rpe_"+slotPrefix)||3);
